@@ -1,4 +1,5 @@
 from rest_framework.decorators import api_view
+from django.db.models import Q
 from rest_framework.response import Response
 from base.models import Room, Message
 from rest_framework import status
@@ -22,9 +23,27 @@ def getRoutes(request):
 
 @api_view(['GET'])
 def getRooms(request):
-    rooms = Room.objects.all()                  # fetch all rooms from DB
+    q = request.GET.get('q', '')
+    topic = request.GET.get('topic', '')
+    
+    rooms = Room.objects.filter(
+        Q(name__icontains=q) |
+        Q(topic__name__icontains=q)
+    )
+    
+    if topic:
+        rooms = rooms.filter(topic__name__icontains=topic)
+  
+    # rooms = Room.objects.all()                  # fetch all rooms from DB
+    # room_count = rooms.count()
+    
     serializer = RoomSerializer(rooms, many=True)       # many=True 
-    return Response(serializer.data)                    # return all rooms in JSON
+    data = {
+        "count": rooms.count(),
+        "rooms": serializer.data
+    }
+    
+    return Response(data)                    # return all rooms in JSON
 
 @api_view(['GET'])
 def getRoom(request, pk):                       # get room only specific user
